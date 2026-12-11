@@ -1,0 +1,676 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Simulador Visual de Acuaponia - 3.º ESO</title>
+  <style>
+    :root {
+      --bg: #f0f7f4;
+      --card: #ffffff;
+      --primary: #1b6ca8;
+      --green: #2d8a4e;
+      --text: #1e293b;
+      --muted: #64748b;
+      --border: #cbd5e1;
+    }
+
+    * { box-sizing: border-box; font-family: 'Segoe UI', system-ui, sans-serif; }
+    body { margin: 0; padding: 16px; background: var(--bg); color: var(--text); }
+    .container { max-width: 1150px; margin: 0 auto; }
+
+    header {
+      background: linear-gradient(135deg, #1b6ca8, #2d8a4e);
+      color: white;
+      padding: 16px 22px;
+      border-radius: 14px;
+      margin-bottom: 18px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 10px;
+    }
+    header h1 { margin: 0; font-size: 1.4rem; }
+    header p { margin: 4px 0 0; font-size: 0.9rem; opacity: 0.92; }
+    .badge { background: rgba(255,255,255,0.2); padding: 6px 12px; border-radius: 20px; font-weight: 600; font-size: 0.85rem; }
+
+    .grid { display: grid; grid-template-columns: 320px 1fr; gap: 18px; }
+    @media (max-width: 900px) { .grid { grid-template-columns: 1fr; } }
+
+    .card {
+      background: var(--card);
+      border-radius: 14px;
+      padding: 18px;
+      box-shadow: 0 4px 12px rgba(0,0,0,0.05);
+      border: 1px solid var(--border);
+    }
+
+    h2 { margin-top: 0; font-size: 1.1rem; color: var(--primary); border-bottom: 2px solid #e2e8f0; padding-bottom: 6px; }
+
+    .control-group { margin-bottom: 14px; }
+    .control-group label { display: flex; justify-content: space-between; font-weight: 600; font-size: 0.88rem; margin-bottom: 5px; }
+    input[type="range"] { width: 100%; accent-color: var(--primary); cursor: pointer; }
+    select { width: 100%; padding: 7px 10px; border-radius: 8px; border: 1px solid var(--border); font-size: 0.9rem; background: #f8fafc; }
+
+    .btn-row { display: flex; gap: 10px; margin-top: 12px; }
+    button { flex: 1; padding: 9px; border: none; border-radius: 8px; font-weight: 600; cursor: pointer; }
+    .btn-play { background: var(--green); color: white; }
+    .btn-reset { background: #e2e8f0; color: var(--text); }
+
+    .canvas-wrapper {
+      width: 100%;
+      background: #e0f2fe;
+      border-radius: 12px;
+      overflow: hidden;
+      border: 2px solid #bae6fd;
+      margin-bottom: 16px;
+    }
+    canvas { display: block; width: 100%; height: auto; }
+
+    .status-row { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin-bottom: 14px; }
+    .status-pill {
+      background: #f8fafc;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 10px;
+      text-align: center;
+      font-size: 0.85rem;
+    }
+    .status-pill strong { display: block; margin-bottom: 4px; }
+    .tag { display: inline-block; padding: 3px 8px; border-radius: 6px; font-weight: 600; font-size: 0.8rem; }
+    .ok { background: #dcfce7; color: #166534; }
+    .warn { background: #fef3c7; color: #92400e; }
+    .bad { background: #fee2e2; color: #991b1b; }
+
+    .chem-box { margin-bottom: 10px; }
+    .chem-header { display: flex; justify-content: space-between; font-size: 0.85rem; font-weight: 600; margin-bottom: 3px; }
+    .bar-bg { width: 100%; height: 11px; background: #e2e8f0; border-radius: 6px; overflow: hidden; }
+    .bar-fill { height: 100%; width: 20%; transition: width 0.3s; }
+
+    .feedback-box {
+      background: #eff6ff;
+      border-left: 4px solid var(--primary);
+      padding: 10px 14px;
+      border-radius: 8px;
+      font-size: 0.9rem;
+      line-height: 1.4;
+      margin-top: 12px;
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <div>
+        <h1>🌱 Simulador Visual de Acuaponia</h1>
+        <p>Observa en tiempo real los peces, el flujo de agua, el biofiltro y el crecimiento de las plantas</p>
+      </div>
+      <div class="badge">Biología y Geología · 3.º ESO</div>
+    </header>
+
+    <div class="grid">
+      <div class="card">
+        <h2>🎛️ Controles del Ecosistema</h2>
+
+        <div class="control-group">
+          <label for="fishSpecies">Especie de pez</label>
+          <select id="fishSpecies">
+            <option value="tilapia">Tilapia (Agua cálida: 22–31 °C)</option>
+            <option value="trucha">Trucha arcoíris (Agua fría: 10–19 °C)</option>
+            <option value="carpa">Carpa / Koi (Templada: 16–26 °C)</option>
+          </select>
+        </div>
+
+        <div class="control-group">
+          <label for="plantType">Tipo de cultivo</label>
+          <select id="plantType">
+            <option value="lechuga">Lechuga (Demanda baja de nitratos)</option>
+            <option value="tomate">Tomate (Demanda alta de nitratos)</option>
+          </select>
+        </div>
+
+        <div class="control-group">
+          <label><span>🐟 Cantidad de peces</span><span id="fishVal">12 peces</span></label>
+          <input type="range" id="fishCount" min="2" max="30" value="12" />
+        </div>
+
+        <div class="control-group">
+          <label><span>🌿 Cantidad de plantas</span><span id="plantVal">10 plantas</span></label>
+          <input type="range" id="plantCount" min="2" max="20" value="10" />
+        </div>
+
+        <div class="control-group">
+          <label><span>🌡️ Temperatura del agua</span><span id="tempVal">24 °C</span></label>
+          <input type="range" id="temp" min="8" max="34" step="1" value="24" />
+        </div>
+
+        <div class="control-group">
+          <label><span>🧪 pH del agua</span><span id="phVal">7.0</span></label>
+          <input type="range" id="ph" min="5.0" max="9.0" step="0.1" value="7.0" />
+        </div>
+
+        <div class="btn-row">
+          <button class="btn-play" id="toggleBtn">⏸️ Pausar</button>
+          <button class="btn-reset" id="resetBtn">🔄 Reiniciar</button>
+        </div>
+      </div>
+
+      <div class="card">
+        <h2>🎥 Vista del Sistema Acuapónico (Día <span id="dayCount">0</span>)</h2>
+
+        <div class="canvas-wrapper">
+          <canvas id="simCanvas" width="760" height="390"></canvas>
+        </div>
+
+        <div class="status-row">
+          <div class="status-pill">
+            <strong>🐟 Peces (Consumidores)</strong>
+            <span class="tag ok" id="fishStatus">Saludables</span>
+          </div>
+          <div class="status-pill">
+            <strong>🦠 Biofiltro (Bacterias)</strong>
+            <span class="tag ok" id="bactStatus">Activas (100%)</span>
+          </div>
+          <div class="status-pill">
+            <strong>🌿 Plantas (Productores)</strong>
+            <span class="tag ok" id="plantStatus">Creciendo bien</span>
+          </div>
+        </div>
+
+        <div class="chem-box">
+          <div class="chem-header"><span>Amoníaco (NH₃) — Tóxico para peces</span><span id="nh3Val">0.20 mg/L</span></div>
+          <div class="bar-bg"><div class="bar-fill" id="nh3Bar" style="background:#ef4444;"></div></div>
+        </div>
+
+        <div class="chem-box">
+          <div class="chem-header"><span>Nitritos (NO₂⁻) — Paso intermedio</span><span id="no2Val">0.20 mg/L</span></div>
+          <div class="bar-bg"><div class="bar-fill" id="no2Bar" style="background:#f59e0b;"></div></div>
+        </div>
+
+        <div class="chem-box">
+          <div class="chem-header"><span>Nitratos (NO₃⁻) — Nutriente para plantas</span><span id="no3Val">15.0 mg/L</span></div>
+          <div class="bar-bg"><div class="bar-fill" id="no3Bar" style="background:#22c55e;"></div></div>
+        </div>
+
+        <div class="feedback-box" id="feedbackText">
+          <strong>Diagnóstico:</strong> Ecosistema en equilibrio. Observa el flujo continuo entre el tanque y el cultivo.
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const canvas = document.getElementById('simCanvas');
+    const ctx = canvas.getContext('2d');
+
+    const state = {
+      running: true,
+      day: 0,
+      nh3: 0.2,
+      no2: 0.2,
+      no3: 15.0,
+      fishHealth: 'ok',
+      bactHealth: 'ok',
+      plantHealth: 'ok',
+      plantGrowth: 0.75,
+      fishes: [],
+      waterDrops: [],
+      bubbles: []
+    };
+
+    const fishProfiles = {
+      tilapia: { minT: 22, maxT: 31, wasteRate: 1.0, body: '#64748b', fin: '#94a3b8' },
+      trucha:  { minT: 10, maxT: 19, wasteRate: 1.1, body: '#475569', fin: '#f472b6' },
+      carpa:   { minT: 16, maxT: 26, wasteRate: 0.9, body: '#ea580c', fin: '#fde047' }
+    };
+
+    const plantProfiles = {
+      lechuga: { demand: 0.8, minPh: 6.0, maxPh: 7.5 },
+      tomate:  { demand: 1.8, minPh: 5.8, maxPh: 7.2 }
+    };
+
+    const el = {
+      fishSpecies: document.getElementById('fishSpecies'),
+      plantType: document.getElementById('plantType'),
+      fishCount: document.getElementById('fishCount'),
+      plantCount: document.getElementById('plantCount'),
+      temp: document.getElementById('temp'),
+      ph: document.getElementById('ph'),
+      fishVal: document.getElementById('fishVal'),
+      plantVal: document.getElementById('plantVal'),
+      tempVal: document.getElementById('tempVal'),
+      phVal: document.getElementById('phVal'),
+      dayCount: document.getElementById('dayCount'),
+      nh3Val: document.getElementById('nh3Val'),
+      no2Val: document.getElementById('no2Val'),
+      no3Val: document.getElementById('no3Val'),
+      nh3Bar: document.getElementById('nh3Bar'),
+      no2Bar: document.getElementById('no2Bar'),
+      no3Bar: document.getElementById('no3Bar'),
+      fishStatus: document.getElementById('fishStatus'),
+      bactStatus: document.getElementById('bactStatus'),
+      plantStatus: document.getElementById('plantStatus'),
+      feedbackText: document.getElementById('feedbackText'),
+      toggleBtn: document.getElementById('toggleBtn'),
+      resetBtn: document.getElementById('resetBtn')
+    };
+
+    function syncFishes() {
+      const target = parseInt(el.fishCount.value, 10);
+      while (state.fishes.length < target) {
+        state.fishes.push({
+          x: 190 + Math.random() * 340,
+          y: 250 + Math.random() * 95,
+          vx: (Math.random() > 0.5 ? 1 : -1) * (0.7 + Math.random() * 0.9),
+          vy: (Math.random() - 0.5) * 0.3,
+          size: 13 + Math.random() * 5
+        });
+      }
+      while (state.fishes.length > target) {
+        state.fishes.pop();
+      }
+    }
+
+    const pipePath = [
+      { x: 160, y: 315 },
+      { x: 85,  y: 315 },
+      { x: 85,  y: 195 },
+      { x: 140, y: 195 },
+      { x: 140, y: 115 },
+      { x: 200, y: 115 },
+      { x: 560, y: 115 },
+      { x: 635, y: 115 },
+      { x: 635, y: 215 },
+      { x: 550, y: 215 }
+    ];
+
+    function initParticles() {
+      state.waterDrops = [];
+      for (let i = 0; i < 28; i++) {
+        state.waterDrops.push({ progress: i / 28 });
+      }
+      state.bubbles = [];
+      for (let i = 0; i < 16; i++) {
+        state.bubbles.push({
+          x: 525 + Math.random() * 30,
+          y: 235 + Math.random() * 110,
+          r: 2 + Math.random() * 3,
+          speed: 0.6 + Math.random() * 0.8
+        });
+      }
+    }
+
+    function getPointOnPath(t) {
+      const totalSegs = pipePath.length - 1;
+      const scaled = t * totalSegs;
+      const idx = Math.min(totalSegs - 1, Math.floor(scaled));
+      const localT = scaled - idx;
+      const p1 = pipePath[idx];
+      const p2 = pipePath[idx + 1];
+      return {
+        x: p1.x + (p2.x - p1.x) * localT,
+        y: p1.y + (p2.y - p1.y) * localT,
+        segment: idx
+      };
+    }
+
+    function updateLabels() {
+      el.fishVal.textContent = `${el.fishCount.value} peces`;
+      el.plantVal.textContent = `${el.plantCount.value} plantas`;
+      el.tempVal.textContent = `${el.temp.value} °C`;
+      el.phVal.textContent = parseFloat(el.ph.value).toFixed(1);
+      syncFishes();
+    }
+
+    function stepSimulation() {
+      if (!state.running) return;
+      state.day += 1;
+
+      const species = fishProfiles[el.fishSpecies.value];
+      const crop = plantProfiles[el.plantType.value];
+      const nFish = parseInt(el.fishCount.value, 10);
+      const nPlants = parseInt(el.plantCount.value, 10);
+      const T = parseFloat(el.temp.value);
+      const pH = parseFloat(el.ph.value);
+
+      let bactEff = 1.0;
+      if (pH < 6.4) bactEff -= (6.4 - pH) * 0.55;
+      if (pH > 8.0) bactEff -= (pH - 8.0) * 0.55;
+      if (T < 18) bactEff -= (18 - T) * 0.06;
+      if (T > 32) bactEff -= (T - 32) * 0.15;
+      bactEff = Math.max(0.05, Math.min(1.0, bactEff));
+
+      const nh3Produced = nFish * 0.055 * species.wasteRate;
+      state.nh3 += nh3Produced;
+
+      const nh3Converted = state.nh3 * 0.65 * bactEff;
+      state.nh3 = Math.max(0, state.nh3 - nh3Converted);
+      state.no2 += nh3Converted;
+
+      const no2Converted = state.no2 * 0.65 * bactEff;
+      state.no2 = Math.max(0, state.no2 - no2Converted);
+      state.no3 += no2Converted * 12;
+
+      let plantEff = 1.0;
+      if (pH < crop.minPh || pH > crop.maxPh) plantEff = 0.55;
+      const no3Absorbed = nPlants * 0.85 * crop.demand * plantEff;
+      state.no3 = Math.max(0, Math.min(120, state.no3 - no3Absorbed));
+
+      let messages = [];
+      const bactPct = Math.round(bactEff * 100);
+
+      if (bactPct >= 75) {
+        state.bactHealth = 'ok';
+        el.bactStatus.textContent = `Activas (${bactPct}%)`;
+        el.bactStatus.className = 'tag ok';
+      } else if (bactPct >= 40) {
+        state.bactHealth = 'warn';
+        el.bactStatus.textContent = `Lentas (${bactPct}%)`;
+        el.bactStatus.className = 'tag warn';
+        messages.push('Las bacterias del biofiltro van lentas por el pH o la temperatura.');
+      } else {
+        state.bactHealth = 'bad';
+        el.bactStatus.textContent = `Inhibidas (${bactPct}%)`;
+        el.bactStatus.className = 'tag bad';
+        messages.push('¡Biofiltro detenido! Las bacterias no transforman el amoníaco.');
+      }
+
+      const tempOk = T >= species.minT && T <= species.maxT;
+      const phFishOk = pH >= 6.4 && pH <= 8.2;
+      const toxBad = state.nh3 > 1.5 || state.no2 > 1.5;
+      const toxWarn = state.nh3 > 0.7 || state.no2 > 0.7;
+
+      if (toxBad || !tempOk || !phFishOk) {
+        state.fishHealth = 'bad';
+        el.fishStatus.textContent = 'Estrés grave';
+        el.fishStatus.className = 'tag bad';
+        if (!tempOk) messages.push(`Temperatura (${T} °C) fuera del rango de esta especie (${species.minT}–${species.maxT} °C).`);
+        if (!phFishOk) messages.push(`El pH (${pH}) daña a los peces.`);
+        if (toxBad) messages.push('Nivel tóxico de amoníaco o nitritos en el agua.');
+      } else if (toxWarn) {
+        state.fishHealth = 'warn';
+        el.fishStatus.textContent = 'Estrés leve';
+        el.fishStatus.className = 'tag warn';
+        messages.push('Suben los desechos tóxicos en el tanque.');
+      } else {
+        state.fishHealth = 'ok';
+        el.fishStatus.textContent = 'Saludables';
+        el.fishStatus.className = 'tag ok';
+      }
+
+      if (state.no3 < 4) {
+        state.plantHealth = 'warn';
+        state.plantGrowth = Math.max(0.4, state.plantGrowth - 0.03);
+        el.plantStatus.textContent = 'Faltan nitratos';
+        el.plantStatus.className = 'tag warn';
+        messages.push('Faltan nitratos: las plantas amarillean y crecen poco.');
+      } else if (pH < crop.minPh || pH > crop.maxPh) {
+        state.plantHealth = 'warn';
+        el.plantStatus.textContent = 'pH inadecuado';
+        el.plantStatus.className = 'tag warn';
+        messages.push('El pH dificulta la absorción de nutrientes por las raíces.');
+      } else {
+        state.plantHealth = 'ok';
+        state.plantGrowth = Math.min(1.15, state.plantGrowth + 0.02);
+        el.plantStatus.textContent = 'Creciendo bien';
+        el.plantStatus.className = 'tag ok';
+      }
+
+      if (messages.length === 0) {
+        messages.push('Sistema en equilibrio: los peces nutren a las plantas y las plantas limpian el agua.');
+      }
+
+      el.dayCount.textContent = state.day;
+      el.nh3Val.textContent = `${state.nh3.toFixed(2)} mg/L`;
+      el.no2Val.textContent = `${state.no2.toFixed(2)} mg/L`;
+      el.no3Val.textContent = `${state.no3.toFixed(1)} mg/L`;
+      el.nh3Bar.style.width = `${Math.min(100, (state.nh3 / 2.5) * 100)}%`;
+      el.no2Bar.style.width = `${Math.min(100, (state.no2 / 2.5) * 100)}%`;
+      el.no3Bar.style.width = `${Math.min(100, (state.no3 / 80) * 100)}%`;
+      el.feedbackText.innerHTML = `<strong>Diagnóstico:</strong> ${messages.join(' ')}`;
+    }
+
+    function drawRoundRect(x, y, w, h, r) {
+      ctx.beginPath();
+      ctx.moveTo(x + r, y);
+      ctx.lineTo(x + w - r, y);
+      ctx.quadraticCurveTo(x + w, y, x + w, y + r);
+      ctx.lineTo(x + w, y + h - r);
+      ctx.quadraticCurveTo(x + w, y + h, x + w - r, y + h);
+      ctx.lineTo(x + r, y + h);
+      ctx.quadraticCurveTo(x, y + h, x, y + h - r);
+      ctx.lineTo(x, y + r);
+      ctx.quadraticCurveTo(x, y, x + r, y);
+      ctx.closePath();
+    }
+
+    function drawScene() {
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+      const bgGrad = ctx.createLinearGradient(0, 0, 0, canvas.height);
+      bgGrad.addColorStop(0, '#f0f9ff');
+      bgGrad.addColorStop(1, '#e0f2fe');
+      ctx.fillStyle = bgGrad;
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+      // Tuberías
+      ctx.lineCap = 'round';
+      ctx.lineJoin = 'round';
+      ctx.strokeStyle = '#94a3b8';
+      ctx.lineWidth = 14;
+      ctx.beginPath();
+      pipePath.forEach((p, i) => i === 0 ? ctx.moveTo(p.x, p.y) : ctx.lineTo(p.x, p.y));
+      ctx.stroke();
+
+      ctx.strokeStyle = '#e2e8f0';
+      ctx.lineWidth = 8;
+      ctx.stroke();
+
+      ctx.fillStyle = '#334155';
+      ctx.font = 'bold 11px Segoe UI, sans-serif';
+      ctx.textAlign = 'left';
+      ctx.fillText('⬆️ Agua con NH₃', 12, 260);
+      ctx.fillText('⬇️ Agua limpia + O₂', 648, 175);
+
+      // Gotas de flujo
+      state.waterDrops.forEach(drop => {
+        if (state.running) {
+          drop.progress += 0.0025;
+          if (drop.progress > 1) drop.progress -= 1;
+        }
+        const pos = getPointOnPath(drop.progress);
+        if (pos.segment < 3) ctx.fillStyle = '#ef4444';
+        else if (pos.segment < 5) ctx.fillStyle = '#f59e0b';
+        else ctx.fillStyle = '#0284c7';
+
+        ctx.beginPath();
+        ctx.arc(pos.x, pos.y, 4, 0, Math.PI * 2);
+        ctx.fill();
+      });
+
+      // Cascada de retorno
+      ctx.strokeStyle = 'rgba(56, 189, 248, 0.65)';
+      ctx.lineWidth = 6;
+      ctx.beginPath();
+      ctx.moveTo(550, 215);
+      ctx.lineTo(540, 240);
+      ctx.stroke();
+
+      // Biofiltro
+      ctx.fillStyle = state.bactHealth === 'ok' ? '#fef3c7' : (state.bactHealth === 'warn' ? '#fed7aa' : '#fecaca');
+      ctx.strokeStyle = '#d97706';
+      ctx.lineWidth = 2.5;
+      drawRoundRect(102, 135, 76, 65, 10);
+      ctx.fill();
+      ctx.stroke();
+
+      ctx.fillStyle = '#92400e';
+      ctx.font = 'bold 11px Segoe UI, sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillText('BIOFILTRO', 140, 155);
+      ctx.font = '10px Segoe UI, sans-serif';
+      ctx.fillText('Bacterias', 140, 169);
+      ctx.fillText('NH₃ → NO₃⁻', 140, 183);
+
+      // Cama de cultivo
+      ctx.fillStyle = '#78350f';
+      ctx.strokeStyle = '#451a03';
+      ctx.lineWidth = 2.5;
+      drawRoundRect(195, 95, 370, 44, 8);
+      ctx.fill();
+      ctx.stroke();
+
+      // Plantas
+      const nPlants = parseInt(el.plantCount.value, 10);
+      const cropType = el.plantType.value;
+      const spacing = 340 / (nPlants + 1);
+      const leafColor = state.plantHealth === 'ok' ? '#16a34a' : '#ca8a04';
+
+      for (let i = 0; i < nPlants; i++) {
+        const px = 210 + spacing * (i + 1);
+        const py = 95;
+        const scale = state.plantGrowth;
+
+        ctx.strokeStyle = '#fde68a';
+        ctx.lineWidth = 1.3;
+        ctx.beginPath();
+        ctx.moveTo(px, py + 4);
+        ctx.lineTo(px - 5, py + 22);
+        ctx.moveTo(px, py + 4);
+        ctx.lineTo(px + 5, py + 24);
+        ctx.stroke();
+
+        if (cropType === 'lechuga') {
+          ctx.fillStyle = leafColor;
+          ctx.beginPath();
+          ctx.arc(px, py - 8 * scale, 12 * scale, Math.PI, 0);
+          ctx.arc(px - 7 * scale, py - 5 * scale, 9 * scale, 0, Math.PI * 2);
+          ctx.arc(px + 7 * scale, py - 5 * scale, 9 * scale, 0, Math.PI * 2);
+          ctx.fill();
+        } else {
+          ctx.strokeStyle = '#15803d';
+          ctx.lineWidth = 3;
+          ctx.beginPath();
+          ctx.moveTo(px, py);
+          ctx.lineTo(px, py - 38 * scale);
+          ctx.stroke();
+
+          ctx.fillStyle = leafColor;
+          ctx.beginPath();
+          ctx.ellipse(px - 8 * scale, py - 20 * scale, 8 * scale, 4 * scale, -0.4, 0, Math.PI * 2);
+          ctx.ellipse(px + 8 * scale, py - 28 * scale, 8 * scale, 4 * scale, 0.4, 0, Math.PI * 2);
+          ctx.fill();
+
+          if (scale > 0.65) {
+            ctx.fillStyle = '#dc2626';
+            ctx.beginPath();
+            ctx.arc(px - 6 * scale, py - 14 * scale, 4.5 * scale, 0, Math.PI * 2);
+            ctx.arc(px + 6 * scale, py - 22 * scale, 4.5 * scale, 0, Math.PI * 2);
+            ctx.fill();
+          }
+        }
+      }
+
+      // Tanque de peces
+      let waterColor = 'rgba(14, 165, 233, 0.35)';
+      if (state.nh3 > 1.2) waterColor = 'rgba(163, 230, 53, 0.45)';
+      ctx.fillStyle = waterColor;
+      ctx.fillRect(160, 235, 400, 130);
+
+      ctx.strokeStyle = '#0284c7';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(160, 235);
+      ctx.lineTo(560, 235);
+      ctx.stroke();
+
+      ctx.strokeStyle = '#0369a1';
+      ctx.lineWidth = 3;
+      ctx.strokeRect(160, 225, 400, 140);
+
+      // Bomba
+      ctx.fillStyle = '#334155';
+      ctx.fillRect(165, 335, 24, 24);
+      ctx.fillStyle = '#fff';
+      ctx.font = '8px sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillText('BOMBA', 177, 350);
+
+      // Burbujas
+      ctx.fillStyle = 'rgba(255, 255, 255, 0.7)';
+      state.bubbles.forEach(b => {
+        if (state.running) {
+          b.y -= b.speed;
+          if (b.y < 238) b.y = 355;
+        }
+        ctx.beginPath();
+        ctx.arc(b.x, b.y, b.r, 0, Math.PI * 2);
+        ctx.fill();
+      });
+
+      // Peces
+      const species = fishProfiles[el.fishSpecies.value];
+      const speedFactor = state.fishHealth === 'ok' ? 1 : (state.fishHealth === 'warn' ? 0.5 : 0.2);
+
+      state.fishes.forEach(f => {
+        if (state.running) {
+          f.x += f.vx * speedFactor;
+          f.y += f.vy * speedFactor;
+          if (f.x < 195 || f.x > 530) f.vx *= -1;
+          if (f.y < 248 || f.y > 348) f.vy *= -1;
+        }
+
+        ctx.save();
+        ctx.translate(f.x, f.y);
+        if (f.vx < 0) ctx.scale(-1, 1);
+        if (state.fishHealth === 'bad') ctx.rotate(0.35);
+
+        ctx.fillStyle = species.fin;
+        ctx.beginPath();
+        ctx.moveTo(-f.size, 0);
+        ctx.lineTo(-f.size - 8, -6);
+        ctx.lineTo(-f.size - 8, 6);
+        ctx.closePath();
+        ctx.fill();
+
+        ctx.fillStyle = species.body;
+        ctx.beginPath();
+        ctx.ellipse(0, 0, f.size, f.size * 0.52, 0, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.fillStyle = '#ffffff';
+        ctx.beginPath();
+        ctx.arc(f.size * 0.55, -2, 2.5, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = '#0f172a';
+        ctx.beginPath();
+        ctx.arc(f.size * 0.6, -2, 1.3, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.restore();
+      });
+
+      requestAnimationFrame(drawScene);
+    }
+
+    [el.fishCount, el.plantCount, el.temp, el.ph].forEach(i => i.addEventListener('input', updateLabels));
+    el.toggleBtn.addEventListener('click', () => {
+      state.running = !state.running;
+      el.toggleBtn.textContent = state.running ? '⏸️ Pausar' : '▶️ Reanudar';
+    });
+    el.resetBtn.addEventListener('click', () => {
+      state.day = 0; state.nh3 = 0.2; state.no2 = 0.2; state.no3 = 15.0; state.plantGrowth = 0.75;
+      el.fishSpecies.value = 'tilapia'; el.plantType.value = 'lechuga';
+      el.fishCount.value = 12; el.plantCount.value = 10;
+      el.temp.value = 24; el.ph.value = 7.0;
+      updateLabels(); stepSimulation();
+    });
+
+    updateLabels();
+    initParticles();
+    setInterval(stepSimulation, 1200);
+    requestAnimationFrame(drawScene);
+  </script>
+</body>
+</html>
